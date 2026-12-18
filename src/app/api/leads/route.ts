@@ -93,7 +93,13 @@ export async function POST(req: NextRequest) {
   const qualified = fromColumn("qualified");
   const referral = fromColumn("referral");
 
-  const blocked = await findBlockedMatch(client.id, { name, phone, email });
+  // Blocked people are not leads: no row, no Slack, no CallRail, no pixels.
+  const blocked = await findBlockedMatch(client.id, {
+    name,
+    phone,
+    email,
+    answers: a,
+  });
   if (blocked) {
     console.warn(
       `[blocklist] dropped lead for client ${client.id} (${blocked.kind}=${blocked.value})`

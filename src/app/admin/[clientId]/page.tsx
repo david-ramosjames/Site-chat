@@ -17,7 +17,11 @@ export default async function OverviewPage({ params }: { params: { clientId: str
   if (!client) notFound();
 
   const [leads, total, newCount, bookedCount] = await Promise.all([
-    prisma.lead.findMany({ where: { clientId }, orderBy: { createdAt: "desc" }, take: 10 }),
+    prisma.lead.findMany({
+      where: { clientId, status: { not: "spam" } },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    }),
     prisma.lead.count({ where: { clientId, status: { not: "spam" } } }),
     prisma.lead.count({ where: { clientId, status: "new" } }),
     prisma.lead.count({ where: { clientId, status: "booked" } }),

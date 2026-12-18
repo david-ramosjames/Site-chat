@@ -38,7 +38,7 @@ export function buildLeadWhere(params: LeadFilterParams): Prisma.LeadWhereInput 
 
   return {
     clientId: params.clientId,
-    ...(status ? { status } : {}),
+    ...(status ? { status } : { status: { not: "spam" } }),
     ...(qualified ? { qualified } : {}),
     ...(referral ? { referral } : {}),
     ...(start || end

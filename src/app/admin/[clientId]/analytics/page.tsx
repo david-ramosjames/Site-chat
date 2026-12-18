@@ -151,21 +151,23 @@ export default async function AnalyticsPage({
         : {}),
       chatSessionId: { not: null },
     },
-    select: { chatSessionId: true, referral: true },
+    select: { chatSessionId: true, referral: true, status: true },
   });
   const referralSessionIds = new Set<string>();
+  const spamSessionIds = new Set<string>();
   leadsInRange.forEach((l) => {
-    if (l.chatSessionId && l.referral === "yes") {
-      referralSessionIds.add(l.chatSessionId);
-    }
+    if (!l.chatSessionId) return;
+    if (l.status === "spam") spamSessionIds.add(l.chatSessionId);
+    else if (l.referral === "yes") referralSessionIds.add(l.chatSessionId);
   });
 
   const opened = sessionStages.opened.size;
   const started = sessionStages.started.size;
-  const successAll = sessionStages.completed_success.size;
-  const referral = Array.from(sessionStages.completed_success).filter((sid) =>
-    referralSessionIds.has(sid)
-  ).length;
+  const successSessions = Array.from(sessionStages.completed_success).filter(
+    (sid) => !spamSessionIds.has(sid)
+  );
+  const successAll = successSessions.length;
+  const referral = successSessions.filter((sid) => referralSessionIds.has(sid)).length;
   const success = successAll - referral;
   const decline = sessionStages.completed_decline.size;
   const completed = successAll + decline;
@@ -180,7 +182,9 @@ export default async function AnalyticsPage({
       day,
       opened: stages.opened.size,
       started: stages.started.size,
-      completed: stages.completed_success.size + stages.completed_decline.size,
+      completed:
+        Array.from(stages.completed_success).filter((sid) => !spamSessionIds.has(sid)).length +
+        stages.completed_decline.size,
       ctaClicks: stages.cta_click.size,
     }));
   const topPages = Array.from(pageStages.entries())

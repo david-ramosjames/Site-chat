@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { isBlockKind, normalizeBlockValue, type BlockKind } from "@/lib/blocklist";
+import { markMatchingLeadsSpam } from "@/lib/find-blocked";
 
 export const dynamic = "force-dynamic";
 
@@ -55,9 +56,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       { kind: "phone", value: lead.phone, note: "From lead" },
       { kind: "email", value: lead.email, note: "From lead" },
     ]);
-    await prisma.lead
-      .update({ where: { id: lead.id }, data: { status: "spam" } })
-      .catch(() => null);
+    await markMatchingLeadsSpam(params.id, created).catch((e) =>
+      console.warn("[blocklist] marking existing leads spam failed:", e)
+    );
     return NextResponse.json({ ok: true, entries: created, markedSpam: true });
   }
 
@@ -66,6 +67,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     if (created.length === 0) {
       return NextResponse.json({ error: "invalid_value" }, { status: 400 });
     }
+    await markMatchingLeadsSpam(params.id, created).catch((e) =>
+      console.warn("[blocklist] marking existing leads spam failed:", e)
+    );
     return NextResponse.json({ ok: true, entry: created[0] });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {

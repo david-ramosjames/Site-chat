@@ -36,21 +36,71 @@ export function contactBlockKeys(input: {
   phone?: string | null;
   email?: string | null;
 }): { kind: BlockKind; normalized: string }[] {
+  return submissionBlockKeys(input);
+}
+
+const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
+
+/** A phone answer, not a sentence or a date that happens to contain digits. */
+export function isPhoneLike(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed || DATE_PREFIX.test(trimmed)) return false;
+  const digits = trimmed.replace(/\D/g, "");
+  if (digits.length < 7 || digits.length > 15) return false;
+  const compact = trimmed.replace(/[\s().+\-]/g, "");
+  return compact.length > 0 && digits.length / compact.length >= 0.8;
+}
+
+/**
+ * Keys to check against the blocklist. Includes the mapped lead columns and
+ * every chat answer, so an unmapped phone or email step still blocks.
+ */
+export function submissionBlockKeys(input: {
+  name?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  answers?: Record<string, unknown> | null;
+}): { kind: BlockKind; normalized: string }[] {
+  const seen = new Set<string>();
   const keys: { kind: BlockKind; normalized: string }[] = [];
-  const name = input.name ? normalizeBlockValue("name", input.name) : null;
-  const phone = input.phone ? normalizeBlockValue("phone", input.phone) : null;
-  const email = input.email ? normalizeBlockValue("email", input.email) : null;
-  if (name) keys.push({ kind: "name", normalized: name });
-  if (phone) keys.push({ kind: "phone", normalized: phone });
-  if (email) keys.push({ kind: "email", normalized: email });
+  const add = (kind: BlockKind, raw: string | null | undefined) => {
+    if (!raw) return;
+    const normalized = normalizeBlockValue(kind, raw);
+    if (!normalized) return;
+    const id = `${kind}:${normalized}`;
+    if (seen.has(id)) return;
+    seen.add(id);
+    keys.push({ kind, normalized });
+  };
+
+  add("name", input.name);
+  add("phone", input.phone);
+  add("email", input.email);
+
+  const answers = input.answers;
+  if (answers && typeof answers === "object") {
+    for (const value of Object.values(answers)) {
+      if (typeof value !== "string") continue;
+      const text = value.trim();
+      if (!text) continue;
+      if (text.includes("@")) add("email", text);
+      if (isPhoneLike(text)) add("phone", text);
+      else if (!text.includes("@") && text.length <= 200) add("name", text);
+    }
+  }
   return keys;
 }
 
 export function matchesBlocklist(
   entries: BlockEntry[],
-  input: { name?: string | null; phone?: string | null; email?: string | null }
+  input: {
+    name?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    answers?: Record<string, unknown> | null;
+  }
 ): boolean {
-  const keys = contactBlockKeys(input);
+  const keys = submissionBlockKeys(input);
   if (!keys.length || !entries.length) return false;
   return keys.some((key) =>
     entries.some((entry) => entry.kind === key.kind && entry.normalized === key.normalized)

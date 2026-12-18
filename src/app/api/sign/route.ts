@@ -73,6 +73,7 @@ export async function POST(req: NextRequest) {
     name: contact.clientName,
     phone: contact.phone,
     email: contact.email,
+    answers: answers as Record<string, unknown>,
   });
   if (blocked) {
     console.warn(

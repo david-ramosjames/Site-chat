@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   contactBlockKeys,
+  isPhoneLike,
   matchesBlocklist,
   normalizeBlockValue,
 } from "../src/lib/blocklist";
@@ -45,6 +46,26 @@ describe("matchesBlocklist", () => {
     assert.equal(matchesBlocklist(entries, { name: "Spam Person" }), true);
     assert.equal(matchesBlocklist(entries, { phone: "512-555-0100" }), true);
     assert.equal(matchesBlocklist(entries, { email: "SPAM@example.com" }), true);
+  });
+
+  it("matches a blocked phone typed in an unmapped answer", () => {
+    assert.equal(
+      matchesBlocklist(entries, {
+        answers: { contact_number: "(512) 555-0100", matter: "car accident" },
+      }),
+      true
+    );
+  });
+
+  it("does not treat a date or a normal answer as that phone", () => {
+    assert.equal(isPhoneLike("2026-03-12"), false);
+    assert.equal(isPhoneLike("rear-ended on I-35"), false);
+    assert.equal(
+      matchesBlocklist(entries, {
+        answers: { dol: "2026-03-12", matter: "rear-ended on I-35" },
+      }),
+      false
+    );
   });
 
   it("leaves unrelated visitors alone", () => {

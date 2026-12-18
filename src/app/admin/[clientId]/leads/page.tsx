@@ -82,7 +82,7 @@ export default async function LeadsPage({
             Status
           </label>
           <select id="lead-status" name="status" className="select" defaultValue={searchParams.status ?? ""}>
-            <option value="">Any</option>
+            <option value="">Any except spam</option>
             {LEAD_STATUSES.map((status) => (
               <option key={status} value={status}>
                 {status}
